@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <title>インタラクティブドイツ連邦州地図（GeoJSON直貼り・オフライン版）</title>
+    <style>
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background-color: #f4f7f9;
+        margin: 0;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .container {
+        width: 100%;
+        max-width: 700px;
+      }
+      /* 地図の外のカード */
+      .info-card {
+        background: #ffffff;
+        border-radius: 10px;
+        padding: 16px 24px;
+        margin-bottom: 16px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        border-left: 6px solid #2563eb;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .info-label {
+        font-size: 14px;
+        color: #64748b;
+        font-weight: bold;
+      }
+      .state-name {
+        font-size: 20px;
+        font-weight: bold;
+        color: #1e293b;
+      }
+      /* 地図エリア */
+      .map-box {
+        background: #ffffff;
+        padding: 12px;
+        border-radius: 10px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      }
+      svg {
+        width: 100%;
+        height: auto;
+        background-color: #e0f2fe;
+        border-radius: 6px;
+        display: block;
+      }
+      .state {
+        fill: #cbd5e1;
+        stroke: #ffffff;
+        stroke-width: 1.5;
+        stroke-linejoin: round;
+        cursor: pointer;
+        transition: fill 0.15s;
+      }
+      .state:hover {
+        fill: #2563eb;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <!-- 地図の外のカード -->
+      <div class="info-card">
+        <span class="info-label">選択中の連邦州</span>
+        <span id="card-text" class="state-name"
+          >地図上の州にカーソルを合わせてください</span
+        >
+      </div>
+
+      <!-- SVG描画エリア（ドイツの縦長比率に合わせて調整） -->
+      <div class="map-box">
+        <svg
+          id="map"
+          viewBox="0 0 800 1000"
+          width="800"
+          height="1000"
+          xmlns="http://w3.org"
+        ></svg>
+      </div>
+    </div>
+
+    <script>
+      // =========================================================================
+      // 【ここを差し替え】
+      // ダウンロードしたドイツ連邦州の GeoJSON ファイルの中身
+      // （{ "type": "FeatureCollection", ... }）をまるごとコピーして、
+      // 以下の geoJsonData = の右側に上書き貼り付けしてください。
+      // （現在はテスト用の簡易16州データが入っています）
+      // =========================================================================
+      const geoJsonData = {
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            properties: { name: "シュレースヴィヒ＝ホルシュタイン州 (Schleswig-Holstein)" },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[[8.3, 55.1], [9.5, 54.8], [11.2, 54.4], [10.8, 53.5], [9.5, 53.6], [8.6, 53.9], [8.3, 55.1]]]
+            }
+          },
+          {
+            type: "Feature",
+            properties: { name: "ハンブルク (Hamburg)" },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[[9.7, 53.7], [10.3, 53.7], [10.3, 53.4], [9.7, 53.4], [9.7, 53.7]]]
+            }
+          },
+          {
+            type: "Feature",
+            properties: { name: "メクレンブルク＝フォアポンメルン州 (Mecklenburg-Vorpommern)" },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[[10.8, 53.5], [11.2, 54.4], [13.5, 54.6], [14.4, 53.3], [13.0, 53.1], [11.3, 53.1], [10.8, 53.5]]]
+            }
+          },
+          {
+            type: "Feature",
+            properties: { name: "ニーダーザクセン州 (Niedersachsen)" },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[[6.7, 53.6], [8.6, 53.9], [9.5, 53.6], [10.8, 53.5], [11.3, 53.1], [10.8, 51.8], [9.6, 51.3], [7.8, 52.2], [7.0, 52.3], [6.7, 53.6]]]
+            }
+          },
+          {
+            type: "Feature",
+            properties: { name: "ブレーメン (Bremen)" },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[[8.5, 53.2], [9.0, 53.2], [9.0, 53.0], [8.5, 53.0], [8.5, 53.2]]]
+            }
+          },
+          {
+            type: "Feature",
+            properties: { name: "ブランデンブルク州 (Brandenburg)" },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[[11.3, 53.1], [13.0, 53.1], [14.4, 53.3], [14.7, 51.6], [13.2, 51.4], [12.2, 52.0], [11.3, 53.1]]]
+            }
+          },
+          {
+            type: "Feature",
+            properties: { name: "ベルリン (Berlin)" },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[[13.1, 52.7], [13.7, 52.7], [13.7, 52.3], [13.1, 52.3], [13.1, 52.7]]]
+            }
+          },
+          {
+            type: "Feature",
+            properties: { name: "ザクセン＝アンハルト州 (Sachsen-Anhalt)" },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[[10.8, 51.8], [11.3, 53.1], [12.2, 52.0], [13.2, 51.4], [12.2, 51.0], [10.9, 51.4], [10.8, 51.8]]]
+            }
+          },
+          {
+            type: "Feature",
+            properties: { name: "ノルトライン＝ヴェストファーレン州 (Nordrhein-Westfalen)" },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[[5.9, 51.8], [7.0, 52.3], [7.8, 52.2], [9.4, 51.5], [8.5, 50.8], [6.4, 50.3], [6.0, 50.8], [5.9, 51.8]]]
+            }
+          },
+          {
+            type: "Feature",
+            properties: { name: "ヘッセン州 (Hessen)" },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[[8.5, 50.8], [9.4, 51.5], [9.9, 51.3], [10.2, 50.5], [9.0, 49.5], [7.8, 50.1], [8.5, 50.8]]]
+            }
+          },
+          {
+            type: "Feature",
+            properties: { name: "テューリンゲン州 (Thüringen)" },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[[9.9, 51.3], [10.9, 51.4], [12.2, 51.0], [12.6, 50.4], [10.7, 50.2], [10.2, 50.5], [9.9, 51.3]]]
+            }
+          },
+          {
+            type: "Feature",
+            properties: { name: "ザクセン州 (Sachsen)" },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[[12.2, 51.0], [13.2, 51.4], [14.7, 51.6], [15.0, 50.8], [13.0, 50.4], [12.0, 50.2], [12.6, 50.4], [12.2, 51.0]]]
+            }
+          },
+          {
+            type: "Feature",
+            properties: { name: "ラインラント＝プファルツ州 (Rheinland-Pfalz)" },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[[6.4, 50.3], [8.5, 50.8], [7.8, 50.1], [8.5, 49.0], [7.3, 49.1], [6.4, 49.5], [6.1, 50.1], [6.4, 50.3]]]
+            }
+          },
+          {
+            type: "Feature",
+            properties: { name: "ザールラント州 (Saarland)" },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[[6.4, 49.5], [7.3, 49.1], [6.6, 49.1], [6.4, 49.5]]]
+            }
+          },
+          {
+            type: "Feature",
+            properties: { name: "バーデン＝ヴュルテンベルク州 (Baden-Württemberg)" },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[[7.5, 49.0], [8.5, 49.0], [9.5, 49.7], [10.4, 48.8], [9.6, 47.6], [7.6, 47.6], [7.5, 49.0]]]
+            }
+          },
+          {
+            type: "Feature",
+            properties: { name: "バイエルン州 (Bayern)" },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[[9.0, 49.5], [10.2, 50.5], [12.0, 50.2], [13.8, 48.8], [13.0, 47.5], [10.2, 47.3], [9.6, 47.6], [10.4, 48.8], [9.5, 49.7], [9.0, 49.5]]]
+            }
+          }
+        ]
+      };
+      // =========================================================================
+
+      const svg = document.getElementById("map");
+      const cardText = document.getElementById("card-text");
+      const width = 800;
+      const height = 1000;
+
+      // ドイツの経度・緯度範囲（余白込み）
+      const minLon = 5.5;
+      const maxLon = 15.5;
+      const minLat = 47.0;
+      const maxLat = 55.3;
+
+      // 経度・緯度をドイツ用のSVG座標に変換
+      // ※高緯度（北緯51度付近）の歪みを抑えるため、経度方向に cos(51°) ≒ 0.63 を掛けて縦横比を補正しています
+      function project([lon, lat]) {
+        const latScale = Math.cos((51 * Math.PI) / 180);
+        const mapWidth = (maxLon - minLon) * latScale;
+        const mapHeight = maxLat - minLat;
+
+        // SVG枠内に収まる倍率を計算（上下左右に5%の余白を確保）
+        const scale = Math.min((width * 0.9) / mapWidth, (height * 0.9) / mapHeight);
+
+        // 中央寄せ用のオフセット
+        const offsetX = (width - mapWidth * scale) / 2;
+        const offsetY = (height - mapHeight * scale) / 2;
+
+        const x = offsetX + (lon - minLon) * latScale * scale;
+        const y = offsetY + (maxLat - lat) * scale;
+        return `${x.toFixed(2)},${y.toFixed(2)}`;
+      }
+
+      // Polygon と MultiPolygon の両方に対応してSVGパス文字列を生成
+      function geometryToPath(geometry) {
+        if (!geometry) return "";
+        let d = "";
+        if (geometry.type === "Polygon") {
+          geometry.coordinates.forEach((ring) => {
+            d += "M" + ring.map(project).join("L") + "Z ";
+          });
+        } else if (geometry.type === "MultiPolygon") {
+          geometry.coordinates.forEach((polygon) => {
+            polygon.forEach((ring) => {
+              d += "M" + ring.map(project).join("L") + "Z ";
+            });
+          });
+        }
+        return d.trim();
+      }
+
+      // GeoJSONの各FeatureをSVGの<path>として描画
+      geoJsonData.features.forEach((feature) => {
+        const d = geometryToPath(feature.geometry);
+        if (!d) return;
+
+        const path = document.createElementNS("http://w3.org", "path");
+        path.setAttribute("d", d);
+        path.setAttribute("class", "state");
+
+        // GeoJSON内の州名プロパティを自動判別（公開データの各種キー名に対応）
+        const props = feature.properties || {};
+        const stateName =
+          props.name ||
+          props.NAME ||
+          props.NAME_1 ||
+          props.GEN ||
+          props.shapeName ||
+          "名称不明";
+
+        path.addEventListener("mouseenter", () => {
+  cardText.textContent = stateName;
+cardText.style.color = "#2563eb";
+});
+path.addEventListener("mouseleave", () => {
+cardText.textContent = "地図上の州にカーソルを合わせてください";
+cardText.style.color = "#1e293b";
+});
+svg.appendChild(path);
+});
